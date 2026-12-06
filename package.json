@@ -1,0 +1,17 @@
+{
+  "name": "duel",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node esbuild.config.mjs",
+    "typecheck": "tsc --noEmit",
+    "package": "npm run typecheck && npm run build && node scripts/package.mjs"
+  },
+  "devDependencies": {
+    "@minecraft/server": "^2.11.0",
+    "@types/node": "^22.0.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.7.2"
+  }
+}
