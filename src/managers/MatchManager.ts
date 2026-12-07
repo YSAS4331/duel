@@ -1,4 +1,4 @@
-import { system, world, type Player } from "@minecraft/server";
+import { system, world, type Entity, type Player } from "@minecraft/server";
 import { DEFAULT_DUEL_CONFIG, type DuelConfig } from "../config/DuelConfig.js";
 
 type MatchPhase = "countdown" | "playing" | "result";
@@ -6,6 +6,7 @@ interface ActiveMatch { players: [Player, Player]; phase: MatchPhase; countdown:
 
 export class MatchManager {
   private readonly queue: Player[] = [];
+  private readonly bots = new Map<string, Entity>();
   private match: ActiveMatch | undefined;
   private config: DuelConfig = { ...DEFAULT_DUEL_CONFIG };
 
@@ -19,6 +20,31 @@ export class MatchManager {
       const winner = match.players.find((p) => p.id !== loser.id);
       if (winner) this.finishMatch(match, winner, "opponent defeated");
     });
+  }
+
+  spawnBot(player: Player): void {
+    const current = this.bots.get(player.id);
+    if (current?.isValid) {
+      player.sendMessage("§e[Duel] §fYour sparring bot already exists. Use /duel:botremove first.");
+      return;
+    }
+    const location = player.location;
+    const bot = player.dimension.spawnEntity("minecraft:husk", {
+      x: location.x + 3,
+      y: location.y,
+      z: location.z
+    });
+    bot.nameTag = "§cDuel Bot";
+    bot.addTag("duel_sparring_bot");
+    this.bots.set(player.id, bot);
+    player.sendMessage("§a[Duel] §fSparring bot spawned. It will automatically target nearby players.");
+  }
+
+  removeBots(player: Player): void {
+    const bot = this.bots.get(player.id);
+    if (bot?.isValid) bot.remove();
+    this.bots.delete(player.id);
+    player.sendMessage("§e[Duel] §fYour sparring bot was removed.");
   }
 
   getConfig(): DuelConfig { return { ...this.config }; }
