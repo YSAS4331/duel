@@ -1,8 +1,21 @@
-import { system, world, type Entity, type Player } from "@minecraft/server";
+import { system, world, type Entity, type Player, type Vector3 } from "@minecraft/server";
 import { DEFAULT_DUEL_CONFIG, type DuelConfig } from "../config/DuelConfig.js";
 
 type MatchPhase = "countdown" | "playing" | "result";
-interface ActiveMatch { players: [Player, Player]; phase: MatchPhase; countdown: number; }
+interface ActiveMatch {
+  players: Player[];
+  bot?: Entity;
+  phase: MatchPhase;
+  countdown: number;
+  center?: Vector3;
+  dimension?: Player["dimension"];
+  outsideTicks: Map<string, number>;
+  tickId?: number;
+  elapsedTicks: number;
+}
+
+const ARENA_RADIUS = 12;
+const OUT_OF_BOUNDS_GRACE_TICKS = 100;
 
 export class MatchManager {
   private readonly queue: Player[] = [];
@@ -13,38 +26,67 @@ export class MatchManager {
   initialize(): void {
     world.afterEvents.playerLeave.subscribe(({ playerId }) => this.handlePlayerLeave(playerId));
     world.afterEvents.entityDie.subscribe(({ deadEntity }) => {
-      if (deadEntity.typeId !== "minecraft:player") return;
-      const loser = deadEntity as Player;
       const match = this.match;
-      if (!match || match.phase !== "playing" || !match.players.some((p) => p.id === loser.id)) return;
-      const winner = match.players.find((p) => p.id !== loser.id);
-      if (winner) this.finishMatch(match, winner, "opponent defeated");
+      if (!match || match.phase !== "playing") return;
+
+      if (deadEntity.typeId === "minecraft:player") {
+        const loser = deadEntity as Player;
+        if (!match.players.some((p) => p.id === loser.id)) return;
+        if (match.bot?.isValid) {
+          this.finishMatch(match, undefined, "you were defeated by the bot");
+        } else {
+          const winner = match.players.find((p) => p.id !== loser.id);
+          if (winner) this.finishMatch(match, winner, "opponent defeated");
+        }
+        return;
+      }
+
+      if (match.bot && deadEntity.id === match.bot.id) {
+        const winner = match.players[0];
+        if (winner) this.finishMatch(match, winner, "bot defeated");
+      }
     });
   }
 
-  spawnBot(player: Player): void {
-    const current = this.bots.get(player.id);
-    if (current?.isValid) {
-      player.sendMessage("§e[Duel] §fYour sparring bot already exists. Use /duel:botremove first.");
+  startBotMatch(player: Player): void {
+    if (this.match || this.queue.some((p) => p.id === player.id)) {
+      player.sendMessage("§e[Duel] §fFinish your current match or leave the queue first.");
       return;
     }
-    const location = player.location;
+    const origin = player.location;
     const bot = player.dimension.spawnEntity("minecraft:husk", {
-      x: location.x + 3,
-      y: location.y,
-      z: location.z
+      x: origin.x + 3,
+      y: origin.y,
+      z: origin.z
     });
     bot.nameTag = "§cDuel Bot";
     bot.addTag("duel_sparring_bot");
     this.bots.set(player.id, bot);
-    player.sendMessage("§a[Duel] §fSparring bot spawned. It will automatically target nearby players.");
+
+    const match: ActiveMatch = {
+      players: [player],
+      bot,
+      phase: "countdown",
+      countdown: 5,
+      outsideTicks: new Map(),
+      elapsedTicks: 0
+    };
+    this.match = match;
+    player.sendMessage("§e[Duel] §fPractice match: survive and defeat the Bot. World difficulty must be Easy or higher for it to attack.");
+    this.countdownStep(match);
   }
 
   removeBots(player: Player): void {
+    const match = this.match;
+    if (match?.bot && match.players.some((p) => p.id === player.id)) {
+      this.finishMatch(match, undefined, "practice cancelled");
+      player.sendMessage("§e[Duel] §fPractice match cancelled.");
+      return;
+    }
     const bot = this.bots.get(player.id);
     if (bot?.isValid) bot.remove();
     this.bots.delete(player.id);
-    player.sendMessage("§e[Duel] §fYour sparring bot was removed.");
+    player.sendMessage("§e[Duel] §fYour Bot was removed.");
   }
 
   getConfig(): DuelConfig { return { ...this.config }; }
@@ -65,13 +107,23 @@ export class MatchManager {
     if (index !== -1) { this.queue.splice(index, 1); player.sendMessage("§e[Duel] §fYou left the queue."); this.announceQueue(); return; }
     const match = this.match;
     if (!match || !match.players.some((p) => p.id === player.id)) { player.sendMessage("§e[Duel] §fYou are not queued or in a match."); return; }
+    if (match.bot) {
+      this.finishMatch(match, undefined, "practice cancelled");
+      player.sendMessage("§e[Duel] §fPractice match cancelled.");
+      return;
+    }
     const opponent = match.players.find((p) => p.id !== player.id);
     if (opponent) this.finishMatch(match, opponent, "opponent left");
   }
 
   getStatus(): string {
-    if (this.match?.phase === "countdown") return `Starting: ${this.match.players.map((p) => p.name).join(" vs ")}`;
-    if (this.match?.phase === "playing") return `Playing: ${this.match.players.map((p) => p.name).join(" vs ")}`;
+    const match = this.match;
+    if (match?.phase === "countdown") return match.bot ? "Practice match starting: You vs Duel Bot" : `Starting: ${match.players.map((p) => p.name).join(" vs ")}`;
+    if (match?.phase === "playing") {
+      const names = match.bot ? `${match.players[0]?.name ?? "Player"} vs Duel Bot` : match.players.map((p) => p.name).join(" vs ");
+      const remaining = Math.max(0, this.config.timeLimitMinutes * 60 - Math.floor(match.elapsedTicks / 20));
+      return `Playing: ${names} | Time left: ${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")} | Arena radius: ${ARENA_RADIUS} blocks`;
+    }
     return `Waiting for players. Queue: ${this.queue.length}`;
   }
 
@@ -81,7 +133,7 @@ export class MatchManager {
     if (this.queue.length < 2) return;
     const first = this.queue.shift()!;
     const second = this.queue.shift()!;
-    const match: ActiveMatch = { players: [first, second], phase: "countdown", countdown: 5 };
+    const match: ActiveMatch = { players: [first, second], phase: "countdown", countdown: 5, outsideTicks: new Map(), elapsedTicks: 0 };
     this.match = match;
     this.countdownStep(match);
   }
@@ -100,21 +152,31 @@ export class MatchManager {
       system.runTimeout(() => this.countdownStep(match), 20);
       return;
     }
-    const [a, b] = match.players;
-    const origin = a.location;
-    const dimension = a.dimension;
-    a.teleport({ x: origin.x - 3, y: origin.y, z: origin.z }, { dimension });
-    b.teleport({ x: origin.x + 3, y: origin.y, z: origin.z }, { dimension });
-    this.preparePlayer(a);
-    this.preparePlayer(b);
+
+    const first = match.players[0]!;
+    const origin = first.location;
+    const dimension = first.dimension;
+    match.center = { x: origin.x, y: origin.y, z: origin.z };
+    match.dimension = dimension;
+
+    if (match.bot) {
+      first.teleport({ x: origin.x - 3, y: origin.y, z: origin.z }, { dimension });
+      match.bot.teleport({ x: origin.x + 3, y: origin.y, z: origin.z });
+    } else {
+      const second = match.players[1]!;
+      first.teleport({ x: origin.x - 3, y: origin.y, z: origin.z }, { dimension });
+      second.teleport({ x: origin.x + 3, y: origin.y, z: origin.z }, { dimension });
+    }
+
+    for (const player of match.players) this.preparePlayer(player);
     match.phase = "playing";
-    this.announceToMatch(match, "§aFight!");
-    system.runTimeout(() => {
-      if (this.match === match && match.phase === "playing") this.finishMatch(match, undefined, "time limit");
-    }, this.config.timeLimitMinutes * 60 * 20);
+    this.announceToMatch(match, "§aFight! §fYou are in Survival mode. Stay inside the particle boundary.");
+    this.announceToMatch(match, `§eArena radius: ${ARENA_RADIUS} blocks. Leaving it for 5 seconds means defeat.`);
+    match.tickId = system.runInterval(() => this.tickMatch(match), 10);
   }
 
   private preparePlayer(player: Player): void {
+    player.runCommand("gamemode survival @s");
     player.runCommand("clear @s");
     player.runCommand(`give @s minecraft:${this.config.weapon}`);
     if (this.config.weapon === "bow" || this.config.weapon === "crossbow") player.runCommand("give @s minecraft:arrow 64");
@@ -126,13 +188,57 @@ export class MatchManager {
     player.runCommand(`replaceitem entity @s slot.armor.feet 0 minecraft:${this.config.armor}_boots`);
   }
 
+  private tickMatch(match: ActiveMatch): void {
+    if (this.match !== match || match.phase !== "playing" || !match.center || !match.dimension) return;
+    match.elapsedTicks += 10;
+
+    if (match.elapsedTicks % 20 === 0) {
+      for (let i = 0; i < 32; i++) {
+        const angle = (Math.PI * 2 * i) / 32;
+        try {
+          match.dimension.spawnParticle("minecraft:basic_smoke_particle", {
+            x: match.center.x + Math.cos(angle) * ARENA_RADIUS,
+            y: match.center.y + 0.2,
+            z: match.center.z + Math.sin(angle) * ARENA_RADIUS
+          });
+        } catch { /* Particle visuals are optional on older runtimes. */ }
+      }
+    }
+
+    for (const player of match.players) {
+      if (!this.isOnline(player)) continue;
+      const dx = player.location.x - match.center.x;
+      const dz = player.location.z - match.center.z;
+      const outside = dx * dx + dz * dz > ARENA_RADIUS * ARENA_RADIUS;
+      if (!outside) {
+        match.outsideTicks.delete(player.id);
+        continue;
+      }
+      const ticks = (match.outsideTicks.get(player.id) ?? 0) + 10;
+      match.outsideTicks.set(player.id, ticks);
+      if (ticks === 10) player.sendMessage("§c[Duel] §fReturn inside the arena within 5 seconds!");
+      if (ticks >= OUT_OF_BOUNDS_GRACE_TICKS) {
+        const winner = match.players.find((p) => p.id !== player.id);
+        this.finishMatch(match, winner, "left the arena");
+        return;
+      }
+    }
+
+    if (match.elapsedTicks >= this.config.timeLimitMinutes * 60 * 20) {
+      this.finishMatch(match, undefined, "time limit");
+    }
+  }
+
   private finishMatch(match: ActiveMatch, winner: Player | undefined, reason: string): void {
     if (this.match !== match || match.phase === "result") return;
     match.phase = "result";
+    if (match.tickId !== undefined) system.clearRun(match.tickId);
+    if (match.bot?.isValid) match.bot.remove();
+    if (match.players[0]) this.bots.delete(match.players[0].id);
     if (winner && this.isOnline(winner)) winner.sendMessage(`§a[Duel] §fYou win! (${reason})`);
     const loser = winner ? match.players.find((p) => p.id !== winner.id) : undefined;
     if (loser && this.isOnline(loser)) loser.sendMessage(`§e[Duel] §fYou lost. (${reason})`);
-    if (!winner) this.announceToMatch(match, "§eTime limit reached. Draw!");
+    if (!winner) this.announceToMatch(match, `§eMatch ended: ${reason}.`);
     system.runTimeout(() => { if (this.match === match) { this.match = undefined; this.announceQueue(); this.tryStartCountdown(); } }, 100);
   }
 
@@ -140,6 +246,10 @@ export class MatchManager {
     for (let i = this.queue.length - 1; i >= 0; i--) if (this.queue[i]?.id === playerId) this.queue.splice(i, 1);
     const match = this.match;
     if (!match || !match.players.some((p) => p.id === playerId)) return;
+    if (match.bot) {
+      this.finishMatch(match, undefined, "player disconnected");
+      return;
+    }
     const opponent = match.players.find((p) => p.id !== playerId);
     if (opponent && this.isOnline(opponent)) this.finishMatch(match, opponent, "opponent disconnected");
     else this.match = undefined;
