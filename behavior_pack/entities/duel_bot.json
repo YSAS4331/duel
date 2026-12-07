@@ -52,7 +52,7 @@
         "value": 32
       },
       "minecraft:attack": {
-        "damage": 5
+        "damage": 2
       },
       "minecraft:behavior.nearest_attackable_target": {
         "priority": 1,
