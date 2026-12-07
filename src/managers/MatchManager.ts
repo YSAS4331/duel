@@ -176,6 +176,7 @@ export class MatchManager {
     const weapon = this.config.weapon;
     try {
       bot.runCommand(`replaceitem entity @s slot.weapon.mainhand 0 minecraft:${weapon}`);
+      if (this.config.shield) bot.runCommand("replaceitem entity @s slot.weapon.offhand 0 minecraft:shield");
       if (this.config.armor !== "none") {
         bot.runCommand(`replaceitem entity @s slot.armor.head 0 minecraft:${this.config.armor}_helmet`);
         bot.runCommand(`replaceitem entity @s slot.armor.chest 0 minecraft:${this.config.armor}_chestplate`);
@@ -192,6 +193,7 @@ export class MatchManager {
     player.setGameMode(GameMode.Survival);
     player.runCommand("clear @s");
     player.runCommand(`give @s minecraft:${this.config.weapon}`);
+    if (this.config.shield) player.runCommand("replaceitem entity @s slot.weapon.offhand 0 minecraft:shield");
     if (this.config.weapon === "bow" || this.config.weapon === "crossbow") player.runCommand("give @s minecraft:arrow 64");
     player.runCommand("give @s minecraft:cooked_beef 16");
     if (this.config.armor === "none") return;
