@@ -1,13 +1,13 @@
 {
   "format_version": 2,
   "header": {
-    "name": "Duel v0.2.3",
+    "name": "Duel v0.2.4",
     "description": "A modular 1v1 PvP minigame for Minecraft Bedrock Edition.",
     "uuid": "26408bdb-0184-458e-b056-91354d9e89f1",
     "version": [
       0,
       2,
-      3
+      4
     ],
     "min_engine_version": [
       1,
@@ -23,7 +23,7 @@
       "version": [
         0,
         2,
-        3
+        4
       ],
       "entry": "scripts/main.js"
     }
@@ -36,6 +36,14 @@
     {
       "module_name": "@minecraft/server-ui",
       "version": "2.0.0"
+    },
+    {
+      "uuid": "d5b8f8a4-6c72-4f90-9e31-7a2c5d8f104b",
+      "version": [
+        0,
+        2,
+        4
+      ]
     }
   ]
 }
