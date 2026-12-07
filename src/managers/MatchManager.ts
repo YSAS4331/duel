@@ -64,7 +64,7 @@ export class MatchManager {
       elapsedTicks: 0
     };
     this.match = match;
-    player.sendMessage("§e[Duel] §fPractice match: survive and defeat the Bot. The Bot uses custom player-style AI.");
+    player.sendMessage("§e[Duel] §fPractice session started. A player-style NPC will appear as a visual companion.");
     this.countdownStep(match);
   }
 
