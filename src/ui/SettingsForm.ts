@@ -9,9 +9,16 @@ export async function showSettings(player: Player, current: DuelConfig, save: (c
   try {
     const response = await new ModalFormData()
       .title("Duel Settings")
-      .dropdown("Weapon", ["Wooden Sword", "Stone Sword", "Iron Sword", "Diamond Sword"], weapons.indexOf(current.weapon))
-      .dropdown("Armor", ["None", "Leather", "Chainmail", "Iron", "Diamond"], armors.indexOf(current.armor))
-      .slider("Time limit (minutes)", 1, 15, 1, current.timeLimitMinutes)
+      .dropdown("Weapon", ["Wooden Sword", "Stone Sword", "Iron Sword", "Diamond Sword"], {
+        defaultValueIndex: weapons.indexOf(current.weapon)
+      })
+      .dropdown("Armor", ["None", "Leather", "Chainmail", "Iron", "Diamond"], {
+        defaultValueIndex: armors.indexOf(current.armor)
+      })
+      .slider("Time limit (minutes)", 1, 15, {
+        valueStep: 1,
+        defaultValue: current.timeLimitMinutes
+      })
       .show(player);
 
     if (response.canceled || !response.formValues) return;
