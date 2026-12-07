@@ -155,7 +155,6 @@ export class MatchManager {
       const bot = dimension.spawnEntity("duel:bot", { x: origin.x + 3, y: origin.y, z: origin.z });
       bot.nameTag = "§cDuel Bot";
       bot.addTag("duel_sparring_bot");
-      this.prepareBot(bot);
       match.bot = bot;
       this.bots.set(first.id, bot);
       first.teleport({ x: origin.x - 3, y: origin.y, z: origin.z }, { dimension });
