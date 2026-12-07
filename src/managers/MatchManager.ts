@@ -5,6 +5,7 @@ type MatchPhase = "countdown" | "playing" | "result";
 interface ActiveMatch {
   players: Player[];
   bot?: Entity;
+  practice: boolean;
   phase: MatchPhase;
   countdown: number;
   center?: Vector3;
@@ -54,19 +55,9 @@ export class MatchManager {
       player.sendMessage("§e[Duel] §fFinish your current match or leave the queue first.");
       return;
     }
-    const origin = player.location;
-    const bot = player.dimension.spawnEntity("minecraft:husk", {
-      x: origin.x + 3,
-      y: origin.y,
-      z: origin.z
-    });
-    bot.nameTag = "§cDuel Bot";
-    bot.addTag("duel_sparring_bot");
-    this.bots.set(player.id, bot);
-
     const match: ActiveMatch = {
       players: [player],
-      bot,
+      practice: true,
       phase: "countdown",
       countdown: 5,
       outsideTicks: new Map(),
@@ -79,7 +70,7 @@ export class MatchManager {
 
   removeBots(player: Player): void {
     const match = this.match;
-    if (match?.bot && match.players.some((p) => p.id === player.id)) {
+    if (match?.practice && match.players.some((p) => p.id === player.id)) {
       this.finishMatch(match, undefined, "practice cancelled");
       player.sendMessage("§e[Duel] §fPractice match cancelled.");
       return;
@@ -108,7 +99,7 @@ export class MatchManager {
     if (index !== -1) { this.queue.splice(index, 1); player.sendMessage("§e[Duel] §fYou left the queue."); this.announceQueue(); return; }
     const match = this.match;
     if (!match || !match.players.some((p) => p.id === player.id)) { player.sendMessage("§e[Duel] §fYou are not queued or in a match."); return; }
-    if (match.bot) {
+    if (match.practice) {
       this.finishMatch(match, undefined, "practice cancelled");
       player.sendMessage("§e[Duel] §fPractice match cancelled.");
       return;
@@ -121,7 +112,7 @@ export class MatchManager {
     const match = this.match;
     if (match?.phase === "countdown") return match.bot ? "Practice match starting: You vs Duel Bot" : `Starting: ${match.players.map((p) => p.name).join(" vs ")}`;
     if (match?.phase === "playing") {
-      const names = match.bot ? `${match.players[0]?.name ?? "Player"} vs Duel Bot` : match.players.map((p) => p.name).join(" vs ");
+      const names = match.practice ? `${match.players[0]?.name ?? "Player"} vs Duel Bot` : match.players.map((p) => p.name).join(" vs ");
       const remaining = Math.max(0, this.config.timeLimitMinutes * 60 - Math.floor(match.elapsedTicks / 20));
       return `Playing: ${names} | Time left: ${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")} | Arena radius: ${ARENA_RADIUS} blocks`;
     }
@@ -134,7 +125,7 @@ export class MatchManager {
     if (this.queue.length < 2) return;
     const first = this.queue.shift()!;
     const second = this.queue.shift()!;
-    const match: ActiveMatch = { players: [first, second], phase: "countdown", countdown: 5, outsideTicks: new Map(), elapsedTicks: 0 };
+    const match: ActiveMatch = { players: [first, second], practice: false, phase: "countdown", countdown: 5, outsideTicks: new Map(), elapsedTicks: 0 };
     this.match = match;
     this.countdownStep(match);
   }
@@ -160,9 +151,13 @@ export class MatchManager {
     match.center = { x: origin.x, y: origin.y, z: origin.z };
     match.dimension = dimension;
 
-    if (match.bot) {
+    if (match.practice) {
+      const bot = dimension.spawnEntity("minecraft:husk", { x: origin.x + 3, y: origin.y, z: origin.z });
+      bot.nameTag = "§cDuel Bot";
+      bot.addTag("duel_sparring_bot");
+      match.bot = bot;
+      this.bots.set(first.id, bot);
       first.teleport({ x: origin.x - 3, y: origin.y, z: origin.z }, { dimension });
-      match.bot.teleport({ x: origin.x + 3, y: origin.y, z: origin.z });
     } else {
       const second = match.players[1]!;
       first.teleport({ x: origin.x - 3, y: origin.y, z: origin.z }, { dimension });
@@ -253,7 +248,7 @@ export class MatchManager {
     for (let i = this.queue.length - 1; i >= 0; i--) if (this.queue[i]?.id === playerId) this.queue.splice(i, 1);
     const match = this.match;
     if (!match || !match.players.some((p) => p.id === playerId)) return;
-    if (match.bot) {
+    if (match.practice) {
       this.finishMatch(match, undefined, "player disconnected");
       return;
     }
