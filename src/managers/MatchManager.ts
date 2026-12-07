@@ -1,4 +1,4 @@
-import { system, world, type Entity, type Player, type Vector3 } from "@minecraft/server";
+import { GameMode, system, world, type Entity, type Player, type Vector3 } from "@minecraft/server";
 import { DEFAULT_DUEL_CONFIG, type DuelConfig } from "../config/DuelConfig.js";
 
 type MatchPhase = "countdown" | "playing" | "result";
@@ -20,6 +20,7 @@ const OUT_OF_BOUNDS_GRACE_TICKS = 100;
 export class MatchManager {
   private readonly queue: Player[] = [];
   private readonly bots = new Map<string, Entity>();
+  private readonly originalGameModes = new Map<string, GameMode>();
   private match: ActiveMatch | undefined;
   private config: DuelConfig = { ...DEFAULT_DUEL_CONFIG };
 
@@ -176,7 +177,8 @@ export class MatchManager {
   }
 
   private preparePlayer(player: Player): void {
-    player.runCommand("gamemode survival @s");
+    if (!this.originalGameModes.has(player.id)) this.originalGameModes.set(player.id, player.getGameMode());
+    player.setGameMode(GameMode.Survival);
     player.runCommand("clear @s");
     player.runCommand(`give @s minecraft:${this.config.weapon}`);
     if (this.config.weapon === "bow" || this.config.weapon === "crossbow") player.runCommand("give @s minecraft:arrow 64");
@@ -234,6 +236,11 @@ export class MatchManager {
     match.phase = "result";
     if (match.tickId !== undefined) system.clearRun(match.tickId);
     if (match.bot?.isValid) match.bot.remove();
+    for (const player of match.players) {
+      const originalMode = this.originalGameModes.get(player.id);
+      if (originalMode !== undefined && this.isOnline(player)) player.setGameMode(originalMode);
+      this.originalGameModes.delete(player.id);
+    }
     if (match.players[0]) this.bots.delete(match.players[0].id);
     if (winner && this.isOnline(winner)) winner.sendMessage(`§a[Duel] §fYou win! (${reason})`);
     const loser = winner ? match.players.find((p) => p.id !== winner.id) : undefined;
