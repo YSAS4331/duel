@@ -38,7 +38,7 @@ function registerPlayerCommand(
       }
 
       system.run(() => {
-        if (player.isValid()) action(player);
+        if (player.isValid) action(player);
       });
 
       return { status: CustomCommandStatus.Success };
