@@ -181,7 +181,6 @@ export class MatchManager {
     const weapon = this.config.weapon;
     try {
       bot.runCommand(`replaceitem entity @s slot.weapon.mainhand 0 minecraft:${weapon}`);
-      if (this.config.shield) bot.runCommand("replaceitem entity @s slot.weapon.offhand 0 minecraft:shield");
       if (this.config.armor !== "none") {
         bot.runCommand(`replaceitem entity @s slot.armor.head 0 minecraft:${this.config.armor}_helmet`);
         bot.runCommand(`replaceitem entity @s slot.armor.chest 0 minecraft:${this.config.armor}_chestplate`);

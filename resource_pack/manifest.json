@@ -1,13 +1,13 @@
 {
   "format_version": 2,
   "header": {
-    "name": "Duel Bot Resources v0.3.0",
+    "name": "Duel Bot Resources v0.3.1",
     "description": "Player-style visuals for the Duel practice Bot.",
     "uuid": "d5b8f8a4-6c72-4f90-9e31-7a2c5d8f104b",
     "version": [
       0,
       3,
-      0
+      1
     ],
     "min_engine_version": [
       1,
@@ -22,7 +22,7 @@
       "version": [
         0,
         3,
-        0
+        1
       ]
     }
   ],
@@ -32,7 +32,7 @@
       "version": [
         0,
         3,
-        0
+        1
       ]
     }
   ]

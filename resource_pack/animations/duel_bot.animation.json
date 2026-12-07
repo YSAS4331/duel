@@ -1,0 +1,17 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "animation.duel_bot.guard": {
+      "loop": true,
+      "bones": {
+        "leftArm": {
+          "rotation": [
+            -50,
+            20,
+            0
+          ]
+        }
+      }
+    }
+  }
+}

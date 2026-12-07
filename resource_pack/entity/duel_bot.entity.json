@@ -7,14 +7,17 @@
         "default": "entity_alphatest"
       },
       "textures": {
-        "default": "textures/entity/steve"
+        "default": "textures/entity/steve",
+        "shield": "textures/entity/shield"
       },
       "geometry": {
-        "default": "geometry.humanoid.custom"
+        "default": "geometry.humanoid.custom",
+        "shield": "geometry.duel_bot_shield"
       },
       "animations": {
         "move": "animation.humanoid.move",
-        "look_at_target": "animation.humanoid.look_at_target"
+        "look_at_target": "animation.humanoid.look_at_target",
+        "guard": "animation.duel_bot.guard"
       },
       "scripts": {
         "initialize": [
@@ -25,11 +28,17 @@
         ],
         "animate": [
           "look_at_target",
-          "move"
+          "move",
+          {
+            "guard": "q.property('duel:shield') == 2"
+          }
         ]
       },
       "render_controllers": [
-        "controller.render.default"
+        "controller.render.default",
+        {
+          "controller.render.duel_bot_shield": "q.property('duel:shield') > 0"
+        }
       ],
       "spawn_egg": {
         "base_color": "#30343B",

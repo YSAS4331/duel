@@ -4,7 +4,7 @@ import {
 } from "@minecraft/server";
 import type { DuelConfig, WeaponType } from "../config/DuelConfig.js";
 import {
-  BOT_PROFILES, SHIELD_DISABLE_TICKS, breakerAxe, isAxe, isFacing, isRanged, meleeDamage, type BotProfile
+  BOT_PROFILES, COMBO_WINDOW_TICKS, SHIELD_DISABLE_TICKS, reduceByArmor, breakerAxe, isAxe, isFacing, isRanged, meleeDamage, type BotProfile
 } from "./botLogic.js";
 
 const BOT_NAME = "§cDuel Bot";
@@ -29,6 +29,8 @@ export class BotBrain {
   private shieldDownUntil = 0;
   private knockedUntil = 0;
   private strafeSign = 1;
+  private comboHits = 0;
+  private lastHurtAt = 0;
 
   private playerShield: ItemStack | undefined;
   private playerShieldBackAt = 0;
@@ -55,8 +57,16 @@ export class BotBrain {
         system.run(() => this.onBotBlocked(attacker));
         return;
       }
-      this.knockedUntil = this.tick + 8; // let knockback play out
+      this.knockedUntil = this.tick + this.profile.stagger; // let knockback play out
+      if (attacker?.id !== this.player.id) return;
+      this.comboHits = this.tick - this.lastHurtAt <= COMBO_WINDOW_TICKS ? this.comboHits + 1 : 1;
+      this.lastHurtAt = this.tick;
+      if (this.comboHits >= this.profile.comboLimit) {
+        this.comboHits = 0;
+        system.runTimeout(() => this.breakCombo(), 1);
+      }
     });
+    this.showShield(this.config.shield ? 1 : 0);
     this.runId = system.runInterval(() => {
       try { this.update(); } catch (error) { console.warn(`[Duel] Bot AI error: ${String(error)}`); }
     }, 1);
@@ -78,7 +88,7 @@ export class BotBrain {
     if (this.playerShield && this.tick >= this.playerShieldBackAt) this.restorePlayerShield();
     if (this.shieldDownUntil && this.tick >= this.shieldDownUntil) {
       this.shieldDownUntil = 0;
-      this.equip("slot.weapon.offhand", "shield");
+      this.showShield(1);
     }
     if (this.guardUntil && this.tick >= this.guardUntil) this.lowerGuard();
 
@@ -185,8 +195,10 @@ export class BotBrain {
       dimension.playSound("item.shield.block", player.location);
       if (isAxe(this.held)) this.disablePlayerShield();
     } else {
-      const damaged = player.applyDamage(meleeDamage(this.held, critical), {
-        cause: EntityDamageCause.entityAttack,
+      // Script damage was getting through armor, so reduce it here and
+      // use a cause that the game does not reduce a second time.
+      const damaged = player.applyDamage(reduceByArmor(meleeDamage(this.held, critical), this.config.armor), {
+        cause: EntityDamageCause.override,
         damagingEntity: bot
       });
       if (!damaged) return;
@@ -269,8 +281,22 @@ export class BotBrain {
 
   private isGuarding(): boolean { return this.guardUntil > this.tick; }
 
-  private raiseGuard(): void {
-    this.guardUntil = this.tick + GUARD_TICKS;
+  /** Jump back out of reach and, if it can, cover with the shield. */
+  private breakCombo(): void {
+    const { bot, player } = this;
+    if (!bot.isValid || !player.isValid || this.runId === undefined) return;
+    const dx = bot.location.x - player.location.x;
+    const dz = bot.location.z - player.location.z;
+    const length = Math.hypot(dx, dz) || 1;
+    bot.applyImpulse({ x: (dx / length) * 0.5, y: 0.2, z: (dz / length) * 0.5 });
+    this.knockedUntil = this.tick + 6;
+    this.critJumpAt = undefined;
+    if (this.config.shield && !this.shieldDownUntil) this.raiseGuard(12);
+  }
+
+  private raiseGuard(ticks = GUARD_TICKS): void {
+    this.guardUntil = this.tick + ticks;
+    this.showShield(2);
     this.bot.isSneaking = true;
     this.bot.nameTag = `${BOT_NAME} §b[GUARD]`;
   }
@@ -279,6 +305,7 @@ export class BotBrain {
     this.guardUntil = 0;
     if (!this.bot.isValid) return;
     this.bot.isSneaking = false;
+    if (this.config.shield && !this.shieldDownUntil) this.showShield(1);
     this.bot.nameTag = BOT_NAME;
   }
 
@@ -289,10 +316,13 @@ export class BotBrain {
     if (!weapon || !isAxe(weapon.typeId)) return;
     this.lowerGuard();
     this.shieldDownUntil = this.tick + SHIELD_DISABLE_TICKS;
-    this.bot.runCommand("replaceitem entity @s slot.weapon.offhand 0 air");
+    this.showShield(0);
     this.bot.dimension.playSound("random.break", this.bot.location);
     this.player.sendMessage("§a[Duel] §fYou broke the Bot's guard!");
   }
+
+  /** 0 = no shield, 1 = carried, 2 = guarding. Drawn by the resource pack. */
+  private showShield(state: 0 | 1 | 2): void { this.bot.setProperty("duel:shield", state); }
 
   private jump(): void { this.bot.applyImpulse({ x: 0, y: 0.42, z: 0 }); }
 

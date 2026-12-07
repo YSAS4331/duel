@@ -28,7 +28,7 @@ When two players join, a five-second countdown starts. Both players are moved to
 
 ## Practice Bot
 
-The Bot has the same equipment and health as the player. It jumps for critical hits, swaps to an axe to disable a raised shield (sneak) for 5 seconds, guards with its own shield (shown as `[GUARD]`; an axe hit breaks it), and uses arrows at range with a bow or crossbow. Difficulty (Easy / Normal / Hard / Expert) changes speed, reach, attack rate, reaction time, aim, and how often it crits and guards. Tuning values are in `src/systems/botLogic.ts`. The Bot does not eat food.
+The Bot has the same equipment and health as the player. It jumps for critical hits, swaps to an axe to disable a raised shield (sneak) for 5 seconds, guards with its own shield (shown as `[GUARD]`; an axe hit breaks it), and uses arrows at range with a bow or crossbow. Difficulty (Easy / Normal / Hard / Expert) changes speed, reach, attack rate, reaction time, aim, and how often it crits and guards. Tuning values are in `src/systems/botLogic.ts`. On higher difficulties it jumps back and guards to break out of combos. The Bot does not eat food.
 
 ## Notes
 

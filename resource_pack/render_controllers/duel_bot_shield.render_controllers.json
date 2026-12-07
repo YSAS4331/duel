@@ -1,0 +1,27 @@
+{
+  "format_version": "1.8.0",
+  "render_controllers": {
+    "controller.render.duel_bot_shield": {
+      "geometry": "Geometry.shield",
+      "materials": [
+        {
+          "*": "Material.default"
+        }
+      ],
+      "textures": [
+        "Texture.shield"
+      ],
+      "part_visibility": [
+        {
+          "*": true
+        },
+        {
+          "shieldCarried": "q.property('duel:shield') == 1"
+        },
+        {
+          "shieldGuard": "q.property('duel:shield') == 2"
+        }
+      ]
+    }
+  }
+}
