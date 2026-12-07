@@ -15,10 +15,10 @@ await rm(out, { force: true });
 await rm("dist/packages/Duel_BP.mcpack", { force: true });
 await rm("dist/packages/Duel_RP.mcpack", { force: true });
 
-await execFileAsync("zip", ["-qr", "../packages/Duel_BP.mcpack", "."], {
+await execFileAsync("zip", ["-qr", "../../packages/Duel_BP.mcpack", "."], {
   cwd: "dist/behavior_packs/duel"
 });
-await execFileAsync("zip", ["-qr", "../packages/Duel_RP.mcpack", "."], {
+await execFileAsync("zip", ["-qr", "../../packages/Duel_RP.mcpack", "."], {
   cwd: "dist/resource_packs/duel"
 });
 await execFileAsync("zip", ["-q", "Duel.mcaddon", "Duel_BP.mcpack", "Duel_RP.mcpack"], {
