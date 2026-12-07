@@ -64,7 +64,7 @@ export class MatchManager {
       elapsedTicks: 0
     };
     this.match = match;
-    player.sendMessage("§e[Duel] §fPractice match: survive and defeat the Bot. World difficulty must be Easy or higher for it to attack.");
+    player.sendMessage("§e[Duel] §fPractice match: survive and defeat the Bot. The Bot uses custom player-style AI.");
     this.countdownStep(match);
   }
 
@@ -152,9 +152,10 @@ export class MatchManager {
     match.dimension = dimension;
 
     if (match.practice) {
-      const bot = dimension.spawnEntity("minecraft:husk", { x: origin.x + 3, y: origin.y, z: origin.z });
+      const bot = dimension.spawnEntity("duel:bot", { x: origin.x + 3, y: origin.y, z: origin.z });
       bot.nameTag = "§cDuel Bot";
       bot.addTag("duel_sparring_bot");
+      this.prepareBot(bot);
       match.bot = bot;
       this.bots.set(first.id, bot);
       first.teleport({ x: origin.x - 3, y: origin.y, z: origin.z }, { dimension });
