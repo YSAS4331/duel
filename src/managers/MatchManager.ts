@@ -116,7 +116,7 @@ export class MatchManager {
 
   private preparePlayer(player: Player): void {
     player.runCommand("clear @s");
-    player.runCommand(`give @s minecraft:${this.config.weapon}_sword`);
+    player.runCommand(`give @s minecraft:${this.config.weapon}`);
     player.runCommand("give @s minecraft:cooked_beef 16");
     if (this.config.armor === "none") return;
     player.runCommand(`replaceitem entity @s slot.armor.head 0 minecraft:${this.config.armor}_helmet`);
