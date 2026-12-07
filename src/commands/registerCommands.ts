@@ -1,7 +1,7 @@
 import {
   CommandPermissionLevel,
   CustomCommandStatus,
-  Player,
+  type Player,
   system,
   type CustomCommandOrigin,
   type CustomCommandRegistry,
