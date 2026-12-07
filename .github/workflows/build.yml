@@ -4,10 +4,17 @@ on:
   push:
     branches: [main]
   pull_request:
+  release:
+    types: [published]
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Existing release tag to attach the package to (e.g. 0.2.0)"
+        required: false
+        type: string
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -23,9 +30,15 @@ jobs:
         run: npm install
       - name: Build and package
         run: npm run package
-      - name: Upload .mcaddon
+      - name: Upload .mcaddon artifact
         uses: actions/upload-artifact@v4
         with:
           name: Duel-mcaddon
           path: dist/packages/Duel.mcaddon
           if-no-files-found: error
+      - name: Attach .mcaddon to GitHub Release
+        if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.release_tag }}
+        run: gh release upload "$RELEASE_TAG" dist/packages/Duel.mcaddon --clobber
