@@ -5,6 +5,7 @@ import { promisify } from "node:util";
 const execFileAsync = promisify(execFile);
 const out = "dist/packages/Duel.mcaddon";
 
+await mkdir("dist/packages", { recursive: true });
 await mkdir("dist/behavior_packs/duel", { recursive: true });
 await mkdir("dist/resource_packs/duel", { recursive: true });
 await cp("behavior_pack", "dist/behavior_packs/duel", { recursive: true });
