@@ -8,11 +8,13 @@ export type ArmorTier = "none" | "leather" | "chainmail" | "golden" | "iron" | "
 export interface DuelConfig {
   weapon: WeaponType;
   armor: ArmorTier;
+  shield: boolean;
   timeLimitMinutes: number;
 }
 
 export const DEFAULT_DUEL_CONFIG: DuelConfig = {
   weapon: "iron_sword",
   armor: "iron",
+  shield: true,
   timeLimitMinutes: 5
 };
