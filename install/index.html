@@ -31,6 +31,7 @@
   <main>
     <h1>Duel</h1>
     <p>Minecraft Bedrock add-on</p>
+    <p>Latest version: <strong id="version">Loading...</strong></p>
     <a class="download" href="https://github.com/YSAS4331/duel/releases/latest/download/Duel.mcaddon">
       Download Duel.mcaddon
     </a>
@@ -44,5 +45,18 @@
 
     <p><a href="https://github.com/YSAS4331/duel">GitHub repository</a></p>
   </main>
+  <script>
+    fetch("https://api.github.com/repos/YSAS4331/duel/releases/latest")
+      .then(response => {
+        if (!response.ok) throw new Error("Failed to fetch release");
+        return response.json();
+      })
+      .then(release => {
+        document.getElementById("version").textContent = release.tag_name;
+      })
+      .catch(() => {
+        document.getElementById("version").textContent = "Unavailable";
+      });
+  </script>
 </body>
 </html>
