@@ -1,10 +1,13 @@
 import { GameMode, system, world, type Entity, type Player, type Vector3 } from "@minecraft/server";
 import { DEFAULT_DUEL_CONFIG, type DuelConfig } from "../config/DuelConfig.js";
+import { BotBrain } from "../systems/BotBrain.js";
+import { breakerAxe } from "../systems/botLogic.js";
 
 type MatchPhase = "countdown" | "playing" | "result";
 interface ActiveMatch {
   players: Player[];
   bot?: Entity;
+  brain?: BotBrain;
   practice: boolean;
   phase: MatchPhase;
   countdown: number;
@@ -158,6 +161,7 @@ export class MatchManager {
       match.bot = bot;
       this.prepareBot(bot);
       this.bots.set(first.id, bot);
+      match.brain = new BotBrain(bot, first, { ...this.config }, match.center, ARENA_RADIUS);
       first.teleport({ x: origin.x - 3, y: origin.y, z: origin.z }, { dimension });
     } else {
       const second = match.players[1]!;
@@ -167,6 +171,7 @@ export class MatchManager {
 
     for (const player of match.players) this.preparePlayer(player);
     match.phase = "playing";
+    match.brain?.start();
     this.announceToMatch(match, "§aFight! §fYou are in Survival mode. Stay inside the particle boundary.");
     this.announceToMatch(match, `§eArena radius: ${ARENA_RADIUS} blocks. Leaving it for 5 seconds means defeat.`);
     match.tickId = system.runInterval(() => this.tickMatch(match), 10);
@@ -194,6 +199,9 @@ export class MatchManager {
     player.runCommand("clear @s");
     player.runCommand(`give @s minecraft:${this.config.weapon}`);
     if (this.config.shield) player.runCommand("replaceitem entity @s slot.weapon.offhand 0 minecraft:shield");
+    // Both fighters get a spare axe for breaking shields.
+    const axe = breakerAxe(this.config.weapon);
+    if (this.config.shield && axe !== this.config.weapon) player.runCommand(`give @s minecraft:${axe}`);
     if (this.config.weapon === "bow" || this.config.weapon === "crossbow") player.runCommand("give @s minecraft:arrow 64");
     player.runCommand("give @s minecraft:cooked_beef 16");
     if (this.config.armor === "none") return;
@@ -248,6 +256,7 @@ export class MatchManager {
     if (this.match !== match || match.phase === "result") return;
     match.phase = "result";
     if (match.tickId !== undefined) system.clearRun(match.tickId);
+    match.brain?.stop();
     if (match.bot?.isValid) match.bot.remove();
     for (const player of match.players) {
       const originalMode = this.originalGameModes.get(player.id);

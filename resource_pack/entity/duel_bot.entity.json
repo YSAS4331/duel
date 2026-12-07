@@ -17,6 +17,12 @@
         "look_at_target": "animation.humanoid.look_at_target"
       },
       "scripts": {
+        "initialize": [
+          "variable.gliding_speed_value = 1.0;"
+        ],
+        "pre_animation": [
+          "variable.tcos0 = (math.cos(query.modified_distance_moved * 38.17) * query.modified_move_speed / variable.gliding_speed_value) * 57.3;"
+        ],
         "animate": [
           "look_at_target",
           "move"
@@ -28,7 +34,8 @@
       "spawn_egg": {
         "base_color": "#30343B",
         "overlay_color": "#65D68A"
-      }
+      },
+      "enable_attachables": true
     }
   }
 }
