@@ -28,7 +28,7 @@ export function registerCommands(matches: MatchManager): void {
     registerPlayerCommand(registry, "duel:settings", "Open Duel match settings.", (player) => {
       void showSettings(player, matches.getConfig(), (config) => matches.updateConfig(config));
     });
-    registerPlayerCommand(registry, "duel:bot", "Spawn a sparring bot.", (player) => matches.spawnBot(player));
+    registerPlayerCommand(registry, "duel:bot", "Start a Survival practice match against a Bot.", (player) => matches.startBotMatch(player));
     registerPlayerCommand(registry, "duel:botremove", "Remove your sparring bot.", (player) => matches.removeBots(player));
   });
 }
