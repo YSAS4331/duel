@@ -64,7 +64,7 @@ export class MatchManager {
       elapsedTicks: 0
     };
     this.match = match;
-    player.sendMessage("§e[Duel] §fPractice session started. A player-style NPC will appear as a visual companion.");
+    player.sendMessage("§e[Duel] §fPractice match starting: You vs Duel Bot.");
     this.countdownStep(match);
   }
 
@@ -110,7 +110,7 @@ export class MatchManager {
 
   getStatus(): string {
     const match = this.match;
-    if (match?.phase === "countdown") return match.bot ? "Practice match starting: You vs Duel Bot" : `Starting: ${match.players.map((p) => p.name).join(" vs ")}`;
+    if (match?.phase === "countdown") return match.practice ? "Practice match starting: You vs Duel Bot" : `Starting: ${match.players.map((p) => p.name).join(" vs ")}`;
     if (match?.phase === "playing") {
       const names = match.practice ? `${match.players[0]?.name ?? "Player"} vs Duel Bot` : match.players.map((p) => p.name).join(" vs ");
       const remaining = Math.max(0, this.config.timeLimitMinutes * 60 - Math.floor(match.elapsedTicks / 20));
@@ -156,6 +156,7 @@ export class MatchManager {
       bot.nameTag = "§cDuel Bot";
       bot.addTag("duel_sparring_bot");
       match.bot = bot;
+      this.prepareBot(bot);
       this.bots.set(first.id, bot);
       first.teleport({ x: origin.x - 3, y: origin.y, z: origin.z }, { dimension });
     } else {
@@ -169,6 +170,21 @@ export class MatchManager {
     this.announceToMatch(match, "§aFight! §fYou are in Survival mode. Stay inside the particle boundary.");
     this.announceToMatch(match, `§eArena radius: ${ARENA_RADIUS} blocks. Leaving it for 5 seconds means defeat.`);
     match.tickId = system.runInterval(() => this.tickMatch(match), 10);
+  }
+
+  private prepareBot(bot: Entity): void {
+    const weapon = this.config.weapon;
+    try {
+      bot.runCommand(`replaceitem entity @s slot.weapon.mainhand 0 minecraft:${weapon}`);
+      if (this.config.armor !== "none") {
+        bot.runCommand(`replaceitem entity @s slot.armor.head 0 minecraft:${this.config.armor}_helmet`);
+        bot.runCommand(`replaceitem entity @s slot.armor.chest 0 minecraft:${this.config.armor}_chestplate`);
+        bot.runCommand(`replaceitem entity @s slot.armor.legs 0 minecraft:${this.config.armor}_leggings`);
+        bot.runCommand(`replaceitem entity @s slot.armor.feet 0 minecraft:${this.config.armor}_boots`);
+      }
+    } catch (error) {
+      world.sendMessage(`§c[Duel] Bot equipment setup failed: ${String(error)}`);
+    }
   }
 
   private preparePlayer(player: Player): void {
