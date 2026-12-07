@@ -41,6 +41,7 @@ export async function showSettings(player: Player, current: DuelConfig, save: (c
       .dropdown("Armor", armors.map((armor) => armor.label), {
         defaultValueIndex: Math.max(0, armors.findIndex((armor) => armor.id === current.armor))
       })
+      .toggle("Shield", { defaultValue: current.shield })
       .slider("Time limit (minutes)", 1, 15, {
         valueStep: 1,
         defaultValue: current.timeLimitMinutes
@@ -48,12 +49,14 @@ export async function showSettings(player: Player, current: DuelConfig, save: (c
       .show(player);
 
     if (response.canceled || !response.formValues) return;
-    const [weaponIndex, armorIndex, timeLimit] = response.formValues;
-    if (typeof weaponIndex !== "number" || typeof armorIndex !== "number" || typeof timeLimit !== "number") return;
+    const [weaponIndex, armorIndex, shield, timeLimit] = response.formValues;
+    if (typeof weaponIndex !== "number" || typeof armorIndex !== "number" ||
+        typeof shield !== "boolean" || typeof timeLimit !== "number") return;
 
     save({
       weapon: weapons[weaponIndex]?.id ?? "iron_sword",
       armor: armors[armorIndex]?.id ?? "iron",
+      shield,
       timeLimitMinutes: timeLimit
     });
     player.sendMessage("§a[Duel] §fSettings saved.");
