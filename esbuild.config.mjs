@@ -7,7 +7,7 @@ await build({
   platform: "browser",
   format: "esm",
   target: "es2020",
-  external: ["@minecraft/server"],
+  external: ["@minecraft/server", "@minecraft/server-ui"],
   sourcemap: false,
   minify: false,
   logLevel: "info"
